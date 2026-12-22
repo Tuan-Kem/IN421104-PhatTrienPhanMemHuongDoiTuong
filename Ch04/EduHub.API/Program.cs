@@ -30,6 +30,17 @@ builder.Services.AddDbContext<EduHubDbContext>(options =>
 //  IEventRepository -> EfEventRepository, IRegistrationRepository -> EfRegistrationRepository,
 //  IEventReportQuery -> DapperEventReportQuery, ClubService, EventService, GetEventsQueryHandler,
 //  RegisterForEventCommandHandler, GetEventRegistrationsQueryHandler, CancelRegistrationCommandHandler.
+builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+builder.Services.AddScoped<IClubRepository, EfClubRepository>();
+builder.Services.AddScoped<IEventRepository, EfEventRepository>();
+builder.Services.AddScoped<IRegistrationRepository, EfRegistrationRepository>();
+builder.Services.AddScoped<IEventReportQuery, DapperEventReportQuery>();
+builder.Services.AddScoped<ClubService>();
+builder.Services.AddScoped<EventService>();
+builder.Services.AddScoped<GetEventsQueryHandler>();
+builder.Services.AddScoped<RegisterForEventCommandHandler>();
+builder.Services.AddScoped<GetEventRegistrationsQueryHandler>();
+builder.Services.AddScoped<CancelRegistrationCommandHandler>();
 
 
 // TODO [Nhiệm vụ 1] Khi Database:AutoMigrate = true (mặc định bật ở Development):
