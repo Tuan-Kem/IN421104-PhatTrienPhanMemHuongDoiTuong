@@ -34,7 +34,11 @@ public class LoginCommandHandler(
         // TODO 2.5: email không có HOẶC sai mật khẩu => ném UnauthorizedAccessException với CÙNG một thông điệp
         //           (để kẻ tấn công không dò ra email nào tồn tại)
         // TODO 2.6: gọi IssueAsync(...) để phát cặp access + refresh token
-        throw new NotImplementedException();
+        var account = await accounts.FindByEmailAsync(command.Email.Trim().ToLowerInvariant(), ct);
+        if (account is null || !hasher.Verify(command.Password, account.PasswordHash))
+            throw new UnauthorizedAccessException("Email hoặc mật khẩu không đúng.");
+
+        return await IssueAsync(account, tokens, refreshTokens, clock, ct);
     }
 
     /// <summary>Phát cặp token: tạo refresh token, lưu BẢN BĂM, trả cả access token (đã viết sẵn).</summary>
