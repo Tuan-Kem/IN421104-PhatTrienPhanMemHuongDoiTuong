@@ -51,8 +51,10 @@ builder.Services.AddDbContext<EduHubDbContext>(o =>
 
 builder.Services.AddSingleton(TimeProvider.System);
 // TODO 1.7: đăng ký IPasswordHasher -> Argon2PasswordHasher (Singleton)
+builder.Services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
 // TODO 1.8: thay hasher mặc định (PBKDF2) của Identity bằng Argon2id:
 //           IPasswordHasher<AppUser> -> IdentityArgon2Hasher (Scoped, đăng ký SAU AddIdentityCore)
+builder.Services.AddScoped<IPasswordHasher<AppUser>, IdentityArgon2Hasher>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 builder.Services.AddSingleton<IQrTokenService, QrTokenService>();
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
@@ -66,8 +68,27 @@ builder.Services.AddScoped<CheckInService>();
 //   - opts.MapInboundClaims = false (giữ tên claim ngắn: sub, email, role)
 //   - TokenValidationParameters: kiểm tra Issuer, Audience, Lifetime, chữ ký (SymmetricSecurityKey từ `secret`)
 //   - ClockSkew = TimeSpan.Zero; NameClaimType = "sub"; RoleClaimType = "role"
-// TODO 3.11: builder.Services.AddAuthorization(Policies.Configure);
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(opts =>
+    {
+        opts.MapInboundClaims = false;   // giữ nguyên tên claim ngắn: sub, email, role
+        opts.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwt["Issuer"],
+            ValidateAudience = true,
+            ValidAudience = jwt["Audience"],
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
+            ClockSkew = TimeSpan.Zero,       // hết hạn là 401 ngay
+            NameClaimType = "sub",
+            RoleClaimType = "role"           // để [Authorize(Roles = ...)] đọc đúng claim "role"
+        };
+    });
 
+// TODO 3.11: builder.Services.AddAuthorization(Policies.Configure);
+builder.Services.AddAuthorization(Policies.Configure);
 // TODO 5.1: CORS — AddCors với policy tên "EduHubWeb": chỉ cho origin trong Cors:AllowedOrigins,
 //           method GET/POST/DELETE, header Authorization và Content-Type (KHÔNG dùng AllowAnyOrigin)
 
@@ -95,10 +116,17 @@ using (var scope = app.Services.CreateScope())
 }
 
 // TODO 5.2: khi KHÔNG phải môi trường Development: app.UseHsts() và app.UseHttpsRedirection()
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();               // bảo trình duyệt luôn dùng HTTPS với site này
+    app.UseHttpsRedirection();   // http:// tự chuyển sang https://
+}
+
 
 app.UseSwagger();
 app.UseSwaggerUI();
 // TODO 5.3: app.UseCors("EduHubWeb");   // đặt trước Authentication
+app.UseCors("EduHubWeb");
 app.UseAuthentication();   // phải đứng TRƯỚC UseAuthorization
 app.UseRateLimiter();      // đặt sau Authentication để giới hạn theo từng người dùng
 app.UseAuthorization();
