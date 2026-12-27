@@ -50,16 +50,69 @@ public class ClubsApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     // factory.ClientWith(null)                  -> client chưa đăng nhập
     // factory.ClientWith(factory.AdminToken)    -> client đã đăng nhập Admin (token lấy sẵn từ tài khoản mẫu)
     // factory.ClientWith(factory.MemberToken)   -> client đã đăng nhập Member
+    private readonly HttpClient _anon = factory.ClientWith(null);
+    private readonly HttpClient _admin = factory.ClientWith(factory.AdminToken);
+    private readonly HttpClient _member = factory.ClientWith(factory.MemberToken);
 
     // TODO: GetClubs_WithToken_Returns200          -> GET /api/clubs (Member)   => 200 OK
-    [Fact(Skip = "TODO: viết test")]
-    public Task GetClubs_WithToken_Returns200() => Task.CompletedTask;
+    [Fact]
+    public async Task GetClubs_WithToken_Returns200()
+    {
+        var res = await _member.GetAsync("/api/clubs");
 
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task GetClubs_WithoutToken_Returns401()
+    {
+        var res = await _anon.GetAsync("/api/clubs");
+
+        res.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
     // TODO: PostClub_AsAdminWithValidBody_Returns201AndClub -> POST /api/clubs (Admin) => 201 Created + club mới
-    [Fact(Skip = "TODO: viết test")]
-    public Task PostClub_AsAdminWithValidBody_Returns201AndClub() => Task.CompletedTask;
+    [Fact]
+    public async Task PostClub_AsAdminWithValidBody_Returns201AndClub()
+    {
+        var res = await _admin.PostAsJsonAsync("/api/clubs", new CreateClubRequest("CLB Test", "mô tả"));
+
+        res.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await res.Content.ReadAsStringAsync()).Should().Contain("CLB Test");
+        res.Headers.Location.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task PostClub_AsMember_Returns403()
+    {
+        var res = await _member.PostAsJsonAsync("/api/clubs", new CreateClubRequest("CLB Lậu", "mô tả CLB Lậu"));
+
+        res.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task PostClub_WithEmptyName_Returns400()
+    {
+        var res = await _admin.PostAsJsonAsync("/api/clubs", new CreateClubRequest("", null));
+
+        res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
 
     // TODO: GetClubById_WhenNotExists_Returns404   -> GET /api/clubs/{id} với Guid ngẫu nhiên => 404
-    [Fact(Skip = "TODO: viết test")]
-    public Task GetClubById_WhenNotExists_Returns404() => Task.CompletedTask;
+
+    [Fact]
+    public async Task GetClubById_WhenNotExists_Returns404()
+    {
+        var res = await _admin.GetAsync($"/api/clubs/{Guid.NewGuid()}");
+
+        res.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Healthz_WithoutToken_Returns200()
+    {
+        var res = await _anon.GetAsync("/healthz");
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
 }
